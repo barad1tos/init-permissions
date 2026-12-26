@@ -313,7 +313,7 @@ pyproject.toml      [project.scripts] init-permissions → init_permissions.cli:
 
 init_permissions/
 ├── models.py       PermissionProfile, StackToolset, RepoConfig, GeneratedSettings
-├── profiles.py     WORK_INFRA, WORK_APP, OWN constants; STACK_TOOLS; get_profile()
+├── profiles.py     WORK_INFRA, WORK_APP, OWN, GLOBAL constants; STACK_TOOLS; get_profile()
 ├── layout.py       config.toml → own/work families; is_managed(), settings_relpath()
 ├── detector.py     detect_profile(), detect_stacks(), _has_terraform_files()
 ├── generator.py    generate_settings(), load_repo_config(), write_settings(),
