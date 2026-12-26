@@ -45,7 +45,7 @@ def _write_settings(repo: Path, allow: list[str], ask: list[str], extra: dict | 
         "permissions": {"allow": allow, "ask": ask},
     }
     if extra:
-        data.update(extra)
+        data |= extra
     (repo / settings_relpath(repo)).write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
@@ -240,6 +240,24 @@ def test_run_sync_preserves_hooks(tmp_path: Path) -> None:
     assert written["hooks"] == original_data["hooks"]
     # permissions must be updated
     assert written["permissions"]["allow"] == ["entry-a"]
+
+
+def test_run_sync_keeps_other_permission_keys(tmp_path: Path) -> None:
+    """run_sync replaces allow and ask, and keeps the deny list and the default mode."""
+    repo = _make_managed_repo(tmp_path)
+    kept = {"deny": ["Read(./.env)"], "defaultMode": "plan"}
+    settings_path = repo / settings_relpath(repo)
+    settings_path.write_text(json.dumps({"permissions": {"allow": ["old"], "ask": ["old"], **kept}}), encoding="utf-8")
+
+    with (
+        patch("init_permissions.sync.resolve_profile", return_value=("own", None)),
+        patch("init_permissions.sync.generate_settings", return_value=GeneratedSettings(allow=["entry-a"], ask=[])),
+    ):
+        result = run_sync(repo)
+
+    assert result.action == SyncAction.UPDATED
+    written = json.loads(settings_path.read_text(encoding="utf-8"))
+    assert written["permissions"] == {"allow": ["entry-a"], **kept}
 
 
 # --- bulk_sync ---

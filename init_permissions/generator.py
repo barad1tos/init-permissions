@@ -142,7 +142,7 @@ def write_settings(settings: GeneratedSettings, repo_path: Path) -> Path:
     """Write generated settings to the repo's settings file (see layout.settings_relpath).
 
     Creates the .claude/ directory if it does not exist. Replaces only `$schema` and
-    `permissions`; every other top-level key in an existing file is kept.
+    the `allow` and `ask` lists; every other key in an existing file is kept.
     Writes with 2-space indent and a trailing newline.
 
     Args:
@@ -161,9 +161,9 @@ def write_settings(settings: GeneratedSettings, repo_path: Path) -> Path:
 
 
 def merge_settings(settings_path: Path, settings: GeneratedSettings) -> dict:
-    """Existing file contents with `$schema` and `permissions` replaced by the generated ones."""
+    """Existing file contents with `$schema`, `allow` and `ask` replaced by the generated ones."""
     current = json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists() else {}
-    return {**current, **settings.to_settings_dict()}
+    return settings.merge_into(current)
 
 
 def load_global_allow(global_settings_path: Path = _GLOBAL_SETTINGS_PATH) -> set[str]:

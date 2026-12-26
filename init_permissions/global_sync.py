@@ -61,8 +61,6 @@ def run_global_sync(
     path_str = str(global_path)
     try:
         expected = _build_expected()
-        expected_dict = expected.to_settings_dict()
-        expected_permissions = expected_dict["permissions"]
         expected_allow = set(expected.allow)
         expected_ask = set(expected.ask)
 
@@ -75,7 +73,7 @@ def run_global_sync(
                     profile="global",
                     entries_added=len(expected_allow),
                 )
-            _atomic_write_json(global_path, expected_dict)
+            _atomic_write_json(global_path, expected.to_settings_dict())
             return SyncResult(
                 repo_path=path_str,
                 action=SyncAction.CREATED,
@@ -108,10 +106,7 @@ def run_global_sync(
                 entries_added=entries_added,
             )
 
-        kept_permissions = {key: value for key, value in current_permissions.items() if key not in {"allow", "ask"}}
-        current_data["$schema"] = expected.schema_url
-        current_data["permissions"] = {**kept_permissions, **expected_permissions}
-        _atomic_write_json(global_path, current_data)
+        _atomic_write_json(global_path, expected.merge_into(current_data))
         return SyncResult(
             repo_path=path_str,
             action=SyncAction.UPDATED,
