@@ -146,7 +146,7 @@ Detected when the repo sits under an own prefix in `config.toml` (no content che
 
 **ask[] — empty.** Git push and everything else are auto-approved.
 
-**allow[] (25 entries):** All stacks pre-included (node, Python, Go, Rust, Gradle), plus
+**allow[] (21 entries):** All stacks pre-included (node, Python, Go, Rust, Gradle), plus
 `make:*`, docker read+write (build/push/ps/images/logs).
 
 ---
@@ -309,11 +309,12 @@ For each managed repo:
 ## Architecture
 
 ```
-scripts/init-permissions.py       ← entry point (thin wrapper around CLI)
+pyproject.toml      [project.scripts] init-permissions → init_permissions.cli:cli
 
 init_permissions/
 ├── models.py       PermissionProfile, StackToolset, RepoConfig, GeneratedSettings
 ├── profiles.py     WORK_INFRA, WORK_APP, OWN constants; STACK_TOOLS; get_profile()
+├── layout.py       config.toml → own/work families; is_managed(), settings_relpath()
 ├── detector.py     detect_profile(), detect_stacks(), _has_terraform_files()
 ├── generator.py    generate_settings(), load_repo_config(), write_settings(),
 │                   load_global_allow(), _merge_stack_tools(), _merge_repo_config()
@@ -321,7 +322,8 @@ init_permissions/
 ├── validator.py    run_validate() → ValidationResult (PASS/WARN/FAIL);
 │                   bulk_validate(), identify_applied_profile()
 ├── sync.py         run_sync() → SyncResult; bulk_sync()
-└── cli.py          click.group(): generate / check / validate / sync subcommands
+├── global_sync.py  run_global_sync(), run_global_check(), run_global_validate() for ~/.claude/settings.json
+└── cli.py          click.group(): generate / check / validate / sync / global subcommands
 ```
 
 ### Data flow
@@ -350,13 +352,15 @@ load_global_allow() ┘         │
 cd init-permissions && uv run pytest -v
 ```
 
-The test suite covers 68 cases across:
-- `test_models.py` — Pydantic schema validation
-- `test_rules.py` — profile rule assertions (unit)
-- `test_snapshot.py` — JSON output snapshots
-- `test_checker.py` — 8 tests for run_check() (MISSING/DRIFT/clean/non-managed)
-- `test_validator.py` — 10 tests for run_validate() and identify_applied_profile()
-- `test_sync.py` — 11 tests for run_sync() and bulk_sync()
+The test files, by module:
+- `test_profiles.py` — safety rules for the profile data
+- `test_layout.py` — `config.toml` decides which checkouts are managed
+- `test_detector.py` — profile and stack detection
+- `test_generator.py` — schema, generated output and merge logic
+- `test_checker.py` — run_check(): MISSING, DRIFT, clean and non-managed repos
+- `test_validator.py` — run_validate() and bulk_validate()
+- `test_sync.py` — run_sync() and bulk_sync()
+- `test_global_sync.py` — the global settings file
 
 Run type checks:
 
