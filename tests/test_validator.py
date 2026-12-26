@@ -366,3 +366,27 @@ def test_profile_override_suppresses_mismatch_and_passes(tmp_path: Path) -> None
     assert result.profile == "work-app"
     assert result.detected_profile == "work-infra"
     assert result.applied_profile == "work-app"
+
+
+def test_null_permissions_fail_when_the_profile_expects_entries(tmp_path: Path) -> None:
+    """A hand-broken `permissions: null` gets a FAIL verdict, so a bulk validation can finish."""
+    repo = _make_managed_repo(tmp_path)
+    (repo / settings_relpath(repo)).write_text(json.dumps({"permissions": None}), encoding="utf-8")
+
+    expected = GeneratedSettings(allow=["Bash(make:*)"], ask=["Bash(git push:*)"])
+    with patch("init_permissions.checker.generate_settings", return_value=expected):
+        assert run_validate(repo).verdict == Verdict.FAIL
+
+
+def test_null_permissions_pass_when_the_profile_expects_nothing(tmp_path: Path) -> None:
+    """An own repo whose entries are all global needs no permissions block."""
+    repo = tmp_path / "github.com" / "me" / "tool"
+    (repo / ".claude").mkdir(parents=True)
+    (repo / settings_relpath(repo)).write_text(json.dumps({"permissions": None}), encoding="utf-8")
+
+    nothing = GeneratedSettings(allow=[], ask=[])
+    with (
+        patch("init_permissions.checker.generate_settings", return_value=nothing),
+        patch("init_permissions.validator.generate_settings", return_value=nothing),
+    ):
+        assert run_validate(repo).verdict == Verdict.PASS

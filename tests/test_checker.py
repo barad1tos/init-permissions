@@ -88,9 +88,7 @@ def _write_settings(repo: Path, allow: list[str], ask: list[str]) -> None:
         "$schema": "https://json.schemastore.org/claude-code-settings.json",
         "permissions": {"allow": allow, "ask": ask},
     }
-    (repo / settings_relpath(repo)).write_text(
-        json.dumps(data, indent=2), encoding="utf-8"
-    )
+    (repo / settings_relpath(repo)).write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
 def test_clean_repo_no_warning(tmp_path: Path) -> None:
@@ -114,9 +112,7 @@ def test_ask_drift_detected(tmp_path: Path) -> None:
     """DET-03: Extra entry in actual ask[] (beyond expected) triggers drift warning."""
     repo = _make_managed_repo(tmp_path)
     # Actual settings has an extra ask entry not in expected
-    _write_settings(
-        repo, allow=["entry-a", "entry-b"], ask=["ask-a", "extra-ask-entry"]
-    )
+    _write_settings(repo, allow=["entry-a", "entry-b"], ask=["ask-a", "extra-ask-entry"])
 
     expected = GeneratedSettings(allow=["entry-a", "entry-b"], ask=["ask-a"])
 
@@ -171,3 +167,19 @@ def test_allow_superset_accepted(tmp_path: Path) -> None:
         result = run_check(repo)
 
     assert result.warnings == []
+
+
+def test_null_permissions_reported_as_drift(tmp_path: Path) -> None:
+    """A hand-broken `permissions: null` is drift with a fix command, not a crash."""
+    repo = tmp_path / "git.example.com" / "team" / "test-repo"
+    (repo / ".claude").mkdir(parents=True)
+    (repo / settings_relpath(repo)).write_text(json.dumps({"permissions": None}), encoding="utf-8")
+
+    with patch(
+        "init_permissions.checker.generate_settings",
+        return_value=GeneratedSettings(allow=["Bash(make:*)"], ask=["Bash(git push:*)"]),
+    ):
+        warnings = run_check(repo).warnings
+
+    assert "DRIFT: allow[] missing 1 expected entries: ['Bash(make:*)']" in warnings
+    assert any(warning.startswith("FIX:") for warning in warnings)

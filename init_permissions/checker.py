@@ -78,7 +78,7 @@ def run_check(repo_path: Path) -> CheckResult:
         expected = generate_settings(profile_name, repo_path, repo_config)
 
     actual = json.loads(settings_path.read_text(encoding="utf-8"))
-    actual_permissions = actual.get("permissions", {})
+    actual_permissions = actual.get("permissions") or {}
     actual_allow = set(actual_permissions.get("allow", []))
     actual_ask = set(actual_permissions.get("ask", []))
 
@@ -88,8 +88,7 @@ def run_check(repo_path: Path) -> CheckResult:
     warnings: list[str] = []
 
     # allow[] must be a superset of expected (D-06): extra entries in actual are harmless
-    missing_allow = expected_allow - actual_allow
-    if missing_allow:
+    if missing_allow := expected_allow - actual_allow:
         warnings.append(f"DRIFT: allow[] missing {len(missing_allow)} expected entries: {sorted(missing_allow)}")
 
     # ask[] must be an exact set match (security-critical per D-06)
