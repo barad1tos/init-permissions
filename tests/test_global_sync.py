@@ -75,6 +75,42 @@ def test_global_sync_preserves_hooks_and_enabled_plugins(global_path: Path) -> N
     assert data["permissions"]["allow"] == sorted(GLOBAL.allow)
 
 
+def test_global_sync_keeps_deny_and_default_mode_but_replaces_ask(global_path: Path) -> None:
+    _write_json(
+        global_path,
+        {
+            "permissions": {
+                "allow": ["Bash(stale:*)"],
+                "ask": ["Bash(stale-ask:*)"],
+                "deny": ["Bash(curl:*)"],
+                "defaultMode": "plan",
+            },
+        },
+    )
+    result = run_global_sync(global_path)
+    assert result.action == SyncAction.UPDATED
+
+    permissions = json.loads(global_path.read_text(encoding="utf-8"))["permissions"]
+    assert permissions == {
+        "allow": sorted(GLOBAL.allow),
+        "deny": ["Bash(curl:*)"],
+        "defaultMode": "plan",
+    }
+
+
+def test_global_sync_writes_through_a_symlinked_settings_file(global_path: Path, tmp_path: Path) -> None:
+    versioned_path = tmp_path / "dotfiles" / "settings.json"
+    _write_json(versioned_path, {"permissions": {"allow": ["Bash(stale:*)"]}})
+    global_path.parent.mkdir(parents=True)
+    global_path.symlink_to(versioned_path)
+
+    result = run_global_sync(global_path)
+    assert result.action == SyncAction.UPDATED
+
+    assert global_path.is_symlink()
+    assert json.loads(versioned_path.read_text(encoding="utf-8"))["permissions"]["allow"] == sorted(GLOBAL.allow)
+
+
 def test_global_sync_idempotent(global_path: Path) -> None:
     run_global_sync(global_path)
     second = run_global_sync(global_path)

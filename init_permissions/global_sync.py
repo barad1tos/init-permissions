@@ -2,8 +2,8 @@
 
 Manages the global profile in isolation — does NOT use load_global_allow
 (this file IS the global source) and does NOT touch repo paths. Atomic
-writes preserve every top-level key outside `permissions` and `$schema`
-(notably `hooks` and `enabledPlugins`).
+writes replace only `$schema` and the `allow` and `ask` lists of `permissions`.
+Every other key stays (notably `hooks`, `enabledPlugins`, `deny` and `defaultMode`).
 """
 
 from __future__ import annotations
@@ -31,7 +31,11 @@ def _build_expected() -> GeneratedSettings:
 
 
 def _atomic_write_json(path: Path, data: dict) -> None:
-    """Write JSON atomically: temp file in target dir, then os.replace()."""
+    """Write JSON atomically: temp file in target dir, then os.replace().
+
+    Follows a symlink, so a settings file linked from a dotfiles repo stays linked.
+    """
+    path = path.resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=".global-sync-", suffix=".json", dir=str(path.parent))
     try:
@@ -51,7 +55,7 @@ def run_global_sync(
 ) -> SyncResult:
     """Sync ~/.claude/settings.json against the GLOBAL profile.
 
-    Preserves every top-level key outside `permissions` and `$schema`.
+    Replaces only `$schema` and the `allow` and `ask` lists; every other key stays.
     Returns a SyncResult describing the action taken (or that would be taken).
     """
     path_str = str(global_path)
@@ -104,8 +108,9 @@ def run_global_sync(
                 entries_added=entries_added,
             )
 
+        kept_permissions = {key: value for key, value in current_permissions.items() if key not in {"allow", "ask"}}
         current_data["$schema"] = expected.schema_url
-        current_data["permissions"] = expected_permissions
+        current_data["permissions"] = {**kept_permissions, **expected_permissions}
         _atomic_write_json(global_path, current_data)
         return SyncResult(
             repo_path=path_str,
