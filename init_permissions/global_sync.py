@@ -146,8 +146,7 @@ def run_global_check(global_path: Path = _DEFAULT_GLOBAL_PATH) -> list[str]:
     expected_ask = set(expected.ask)
 
     warnings: list[str] = []
-    missing_allow = expected_allow - current_allow
-    if missing_allow:
+    if missing_allow := expected_allow - current_allow:
         warnings.append(f"DRIFT: global allow missing {len(missing_allow)} entries: {sorted(missing_allow)}")
     if current_ask != expected_ask:
         warnings.append(f"DRIFT: global ask drift: expected={sorted(expected_ask)}, actual={sorted(current_ask)}")
@@ -190,8 +189,7 @@ def run_global_validate(global_path: Path = _DEFAULT_GLOBAL_PATH) -> ValidationR
     issues: list[str] = []
     verdict = Verdict.PASS
 
-    missing_allow = expected_allow - current_allow
-    if missing_allow:
+    if missing_allow := expected_allow - current_allow:
         issues.append(f"allow[] missing {len(missing_allow)} required entries: {sorted(missing_allow)}")
         verdict = Verdict.FAIL
 
