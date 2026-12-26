@@ -171,3 +171,19 @@ def test_allow_superset_accepted(tmp_path: Path) -> None:
         result = run_check(repo)
 
     assert result.warnings == []
+
+
+def test_null_permissions_reported_as_drift(tmp_path: Path) -> None:
+    """A hand-broken `permissions: null` is drift with a fix command, not a crash."""
+    repo = tmp_path / "git.example.com" / "team" / "test-repo"
+    (repo / ".claude").mkdir(parents=True)
+    (repo / settings_relpath(repo)).write_text(json.dumps({"permissions": None}), encoding="utf-8")
+
+    with patch(
+        "init_permissions.checker.generate_settings",
+        return_value=GeneratedSettings(allow=["Bash(make:*)"], ask=["Bash(git push:*)"]),
+    ):
+        warnings = run_check(repo).warnings
+
+    assert "DRIFT: allow[] missing 1 expected entries: ['Bash(make:*)']" in warnings
+    assert any(warning.startswith("FIX:") for warning in warnings)

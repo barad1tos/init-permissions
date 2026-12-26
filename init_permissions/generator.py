@@ -180,5 +180,5 @@ def load_global_allow(global_settings_path: Path = _GLOBAL_SETTINGS_PATH) -> set
     if not global_settings_path.exists():
         return set()
     raw = json.loads(global_settings_path.read_text(encoding="utf-8"))
-    permissions = raw.get("permissions", {})
+    permissions = raw.get("permissions") or {}
     return set(permissions.get("allow", []))

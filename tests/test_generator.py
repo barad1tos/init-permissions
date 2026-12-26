@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from init_permissions.generator import (
     generate_settings,
+    load_global_allow,
     load_repo_config,
     resolve_profile,
     write_settings,
@@ -117,6 +118,13 @@ def test_global_deduplication(tmp_path: Path) -> None:
     allow = output["permissions"]["allow"]
 
     assert "Bash(terraform force-unlock:*)" not in allow
+
+
+def test_load_global_allow_reads_null_permissions_as_empty(tmp_path: Path) -> None:
+    """A hand-broken global file does not stop the commands that deduplicate against it."""
+    global_path = tmp_path / "settings.json"
+    global_path.write_text(json.dumps({"permissions": None}), encoding="utf-8")
+    assert load_global_allow(global_path) == set()
 
 
 def test_write_settings(tmp_path: Path) -> None:

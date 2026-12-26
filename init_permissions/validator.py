@@ -117,7 +117,7 @@ def _detect_profile_mismatch(settings_path: Path, detected: str) -> tuple[str, b
     except (json.JSONDecodeError, OSError):
         return detected, False, []
 
-    actual_ask = set(actual_data.get("permissions", {}).get("ask", []))
+    actual_ask = set((actual_data.get("permissions") or {}).get("ask", []))
     applied = identify_applied_profile(actual_ask)
 
     if applied == detected:
@@ -179,7 +179,7 @@ def run_validate(repo_path: Path) -> ValidationResult:
     if settings_path.exists() and verdict == Verdict.PASS:
         with contextlib.suppress(json.JSONDecodeError, OSError):
             actual_data = json.loads(settings_path.read_text(encoding="utf-8"))
-            actual_allow = set(actual_data.get("permissions", {}).get("allow", []))
+            actual_allow = set((actual_data.get("permissions") or {}).get("allow", []))
             stderr_buf = io.StringIO()
             with contextlib.redirect_stderr(stderr_buf):
                 expected = generate_settings(effective, repo_path, repo_config)

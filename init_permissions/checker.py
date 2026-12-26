@@ -78,7 +78,7 @@ def run_check(repo_path: Path) -> CheckResult:
         expected = generate_settings(profile_name, repo_path, repo_config)
 
     actual = json.loads(settings_path.read_text(encoding="utf-8"))
-    actual_permissions = actual.get("permissions", {})
+    actual_permissions = actual.get("permissions") or {}
     actual_allow = set(actual_permissions.get("allow", []))
     actual_ask = set(actual_permissions.get("ask", []))
 
