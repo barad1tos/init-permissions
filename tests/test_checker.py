@@ -88,9 +88,7 @@ def _write_settings(repo: Path, allow: list[str], ask: list[str]) -> None:
         "$schema": "https://json.schemastore.org/claude-code-settings.json",
         "permissions": {"allow": allow, "ask": ask},
     }
-    (repo / settings_relpath(repo)).write_text(
-        json.dumps(data, indent=2), encoding="utf-8"
-    )
+    (repo / settings_relpath(repo)).write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
 def test_clean_repo_no_warning(tmp_path: Path) -> None:
@@ -114,9 +112,7 @@ def test_ask_drift_detected(tmp_path: Path) -> None:
     """DET-03: Extra entry in actual ask[] (beyond expected) triggers drift warning."""
     repo = _make_managed_repo(tmp_path)
     # Actual settings has an extra ask entry not in expected
-    _write_settings(
-        repo, allow=["entry-a", "entry-b"], ask=["ask-a", "extra-ask-entry"]
-    )
+    _write_settings(repo, allow=["entry-a", "entry-b"], ask=["ask-a", "extra-ask-entry"])
 
     expected = GeneratedSettings(allow=["entry-a", "entry-b"], ask=["ask-a"])
 

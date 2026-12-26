@@ -88,8 +88,7 @@ def run_check(repo_path: Path) -> CheckResult:
     warnings: list[str] = []
 
     # allow[] must be a superset of expected (D-06): extra entries in actual are harmless
-    missing_allow = expected_allow - actual_allow
-    if missing_allow:
+    if missing_allow := expected_allow - actual_allow:
         warnings.append(f"DRIFT: allow[] missing {len(missing_allow)} expected entries: {sorted(missing_allow)}")
 
     # ask[] must be an exact set match (security-critical per D-06)
