@@ -2,8 +2,8 @@
 
 Manages the global profile in isolation — does NOT use load_global_allow
 (this file IS the global source) and does NOT touch repo paths. Atomic
-writes preserve every top-level key outside `permissions` and `$schema`
-(notably `hooks` and `enabledPlugins`).
+writes replace only `$schema` and the `allow` and `ask` lists of `permissions`.
+Every other key stays (notably `hooks`, `enabledPlugins`, `deny` and `defaultMode`).
 """
 
 from __future__ import annotations
@@ -31,7 +31,11 @@ def _build_expected() -> GeneratedSettings:
 
 
 def _atomic_write_json(path: Path, data: dict) -> None:
-    """Write JSON atomically: temp file in target dir, then os.replace()."""
+    """Write JSON atomically: temp file in target dir, then os.replace().
+
+    Follows a symlink, so a settings file linked from a dotfiles repo stays linked.
+    """
+    path = path.resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=".global-sync-", suffix=".json", dir=str(path.parent))
     try:
@@ -51,14 +55,12 @@ def run_global_sync(
 ) -> SyncResult:
     """Sync ~/.claude/settings.json against the GLOBAL profile.
 
-    Preserves every top-level key outside `permissions` and `$schema`.
+    Replaces only `$schema` and the `allow` and `ask` lists; every other key stays.
     Returns a SyncResult describing the action taken (or that would be taken).
     """
     path_str = str(global_path)
     try:
         expected = _build_expected()
-        expected_dict = expected.to_settings_dict()
-        expected_permissions = expected_dict["permissions"]
         expected_allow = set(expected.allow)
         expected_ask = set(expected.ask)
 
@@ -71,7 +73,7 @@ def run_global_sync(
                     profile="global",
                     entries_added=len(expected_allow),
                 )
-            _atomic_write_json(global_path, expected_dict)
+            _atomic_write_json(global_path, expected.to_settings_dict())
             return SyncResult(
                 repo_path=path_str,
                 action=SyncAction.CREATED,
@@ -81,7 +83,7 @@ def run_global_sync(
 
         # Case 2: file exists — compare permissions only
         current_data = json.loads(global_path.read_text(encoding="utf-8"))
-        current_permissions = current_data.get("permissions", {})
+        current_permissions = current_data.get("permissions") or {}
         current_allow = set(current_permissions.get("allow", []))
         current_ask = set(current_permissions.get("ask", []))
 
@@ -104,9 +106,7 @@ def run_global_sync(
                 entries_added=entries_added,
             )
 
-        current_data["$schema"] = expected.schema_url
-        current_data["permissions"] = expected_permissions
-        _atomic_write_json(global_path, current_data)
+        _atomic_write_json(global_path, expected.merge_into(current_data))
         return SyncResult(
             repo_path=path_str,
             action=SyncAction.UPDATED,
@@ -132,7 +132,7 @@ def run_global_check(global_path: Path = _DEFAULT_GLOBAL_PATH) -> list[str]:
     except (OSError, ValueError) as exc:
         return [f"DRIFT: global settings unreadable: {exc}"]
 
-    current_permissions = current_data.get("permissions", {})
+    current_permissions = current_data.get("permissions") or {}
     current_allow = set(current_permissions.get("allow", []))
     current_ask = set(current_permissions.get("ask", []))
 
@@ -141,8 +141,7 @@ def run_global_check(global_path: Path = _DEFAULT_GLOBAL_PATH) -> list[str]:
     expected_ask = set(expected.ask)
 
     warnings: list[str] = []
-    missing_allow = expected_allow - current_allow
-    if missing_allow:
+    if missing_allow := expected_allow - current_allow:
         warnings.append(f"DRIFT: global allow missing {len(missing_allow)} entries: {sorted(missing_allow)}")
     if current_ask != expected_ask:
         warnings.append(f"DRIFT: global ask drift: expected={sorted(expected_ask)}, actual={sorted(current_ask)}")
@@ -174,7 +173,7 @@ def run_global_validate(global_path: Path = _DEFAULT_GLOBAL_PATH) -> ValidationR
             issues=[f"unreadable: {exc}"],
         )
 
-    current_permissions = current_data.get("permissions", {})
+    current_permissions = current_data.get("permissions") or {}
     current_allow = set(current_permissions.get("allow", []))
     current_ask = set(current_permissions.get("ask", []))
 
@@ -185,8 +184,7 @@ def run_global_validate(global_path: Path = _DEFAULT_GLOBAL_PATH) -> ValidationR
     issues: list[str] = []
     verdict = Verdict.PASS
 
-    missing_allow = expected_allow - current_allow
-    if missing_allow:
+    if missing_allow := expected_allow - current_allow:
         issues.append(f"allow[] missing {len(missing_allow)} required entries: {sorted(missing_allow)}")
         verdict = Verdict.FAIL
 

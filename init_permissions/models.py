@@ -64,3 +64,10 @@ class GeneratedSettings(BaseModel):
         if self.ask:
             result["permissions"]["ask"] = sorted(self.ask)
         return result
+
+    def merge_into(self, current: dict) -> dict:
+        """Return current settings with `$schema`, `allow` and `ask` replaced; every other key stays."""
+        generated = self.to_settings_dict()
+        current_permissions = current.get("permissions") or {}
+        kept_permissions = {key: value for key, value in current_permissions.items() if key not in {"allow", "ask"}}
+        return {**current, **generated, "permissions": {**kept_permissions, **generated["permissions"]}}

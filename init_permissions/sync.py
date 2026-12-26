@@ -3,8 +3,8 @@
 Implements SYNC-01 (check mode dry-run preview), SYNC-02 (apply mode bulk regeneration),
 and SYNC-03 (uniform dedup across all profiles).
 
-The run_sync() function regenerates settings.json for a single repo, preserving any
-top-level keys outside 'permissions' (e.g., hooks sections per D-03). bulk_sync()
+The run_sync() function regenerates the allow and ask lists for a single repo, preserving
+every other key (e.g., hooks sections per D-03, a deny list). bulk_sync()
 discovers all managed repos and runs sync on each.
 
 Safety model (post-2026-04-07 dotfiles incident):
@@ -232,8 +232,8 @@ def run_sync(
 ) -> SyncResult:
     """Sync settings.json for a single repository against the current generator output.
 
-    When applying (dry_run=False): regenerates settings.json, preserving all
-    top-level keys outside 'permissions' (e.g., hooks sections per D-03).
+    When applying (dry_run=False): regenerates the allow and ask lists, preserving
+    every other key (e.g., hooks sections per D-03, a deny list).
 
     When previewing (dry_run=True): computes what would change without touching any files.
 
@@ -290,7 +290,7 @@ def run_sync(
 
         # Case 2: settings.json exists — compare permissions only
         current_data = json.loads(settings_path.read_text(encoding="utf-8"))
-        current_permissions = current_data.get("permissions", {})
+        current_permissions = current_data.get("permissions") or {}
         current_allow = set(current_permissions.get("allow", []))
         current_ask = set(current_permissions.get("ask", []))
 
@@ -319,11 +319,8 @@ def run_sync(
                 entries_added=entries_added,
             )
 
-        # Apply mode: replace only the permissions section, preserving all other top-level keys (D-03)
-        new_permissions = expected.to_settings_dict().get("permissions", {})
-        current_data["$schema"] = expected.schema_url
-        current_data["permissions"] = new_permissions
-        settings_path.write_text(json.dumps(current_data, indent=2) + "\n", encoding="utf-8")
+        # Apply mode: replace only allow and ask, preserving every other key (D-03)
+        settings_path.write_text(json.dumps(expected.merge_into(current_data), indent=2) + "\n", encoding="utf-8")
 
         return SyncResult(
             repo_path=path_str,

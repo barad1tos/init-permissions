@@ -51,7 +51,7 @@ There are three layers, from broadest to narrowest:
 
 **Key rule:** Per-project entries deduplicate against global. If an entry is already in `~/.claude/settings.json allow[]`, it is silently removed from the per-project file to avoid redundancy.
 
-There is no `deny[]` at the per-project level — global deny is the hard floor and is never touched by this tool.
+The tool never generates a `deny[]`, and it keeps one that you added yourself. Global deny is the hard floor and is never touched by this tool.
 
 ---
 
@@ -179,7 +179,7 @@ A prefix listed under both families counts as work. Without a config file nothin
 Work repos usually carry a team-owned `.claude/settings.json` with its own deny list, so the tool
 never writes it there: the work profile goes into `.claude/settings.local.json`, the personal layer
 Claude Code merges on top of the shared file. Own repos keep using `.claude/settings.json`. Either
-way only `$schema` and `permissions` are replaced; other top-level keys stay.
+way only `$schema` and the `allow` and `ask` lists are replaced; every other key stays, a `deny` list included.
 `perms generate` still works on any path and falls back to `own`.
 
 Override at generation time: `perms generate --profile=work-infra .`
@@ -300,8 +300,8 @@ perms-diff              # shortcut (dry-run)
 ```
 
 For each managed repo:
-- Regenerates `permissions` section from the current profile and stack detection
-- **Preserves all other top-level keys** in settings.json (hooks, etc.)
+- Regenerates the `allow` and `ask` lists from the current profile and stack detection
+- **Preserves every other key** in settings.json (hooks, `deny`, `defaultMode`, etc.)
 - Reports: `updated`, `created`, `unchanged`, `error` per repo
 
 ---
@@ -389,7 +389,7 @@ When asking about this system, use these names:
 | **repo-config**       | `.claude/repo-config.json` — per-repo customization (extra domains, tools)             |
 | **checker**           | `checker.py` / `run_check()` — produces MISSING/DRIFT warnings                         |
 | **validator**         | `validator.py` / `run_validate()` — produces PASS/WARN/FAIL verdict                    |
-| **sync engine**       | `sync.py` / `run_sync()` — regenerates settings, preserves non-permission keys         |
+| **sync engine**       | `sync.py` / `run_sync()` — replaces `$schema`, `allow` and `ask`, preserves every other key |
 | **generator**         | `generator.py` / `generate_settings()` — merges profile + stacks + repo-config + dedup |
 | **CheckResult**       | Pydantic model: `{repo_path, profile, warnings[]}`                                     |
 | **ValidationResult**  | Pydantic model: `{repo_path, profile, verdict, issues[], profile_mismatch, ...}`       |

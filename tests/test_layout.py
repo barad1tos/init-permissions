@@ -112,6 +112,32 @@ def test_work_repo_profile_goes_to_local_layer(git_layout: Path) -> None:
     assert run_check(repo).warnings == []
 
 
+def test_write_settings_keeps_other_permission_keys(git_layout: Path) -> None:
+    """A regenerate replaces allow and ask, and keeps the deny list and the extra directories."""
+    repo = git_layout / "git.example.com" / "team" / "workspace"
+    (repo / ".claude").mkdir(parents=True)
+    local = repo / ".claude" / "settings.local.json"
+    kept = {"deny": ["Read(./.env)"], "additionalDirectories": ["../shared"]}
+    local.write_text(json.dumps({"permissions": {"allow": ["old"], "ask": ["old"], **kept}}), encoding="utf-8")
+
+    write_settings(GeneratedSettings(allow=["Bash(make:*)"], ask=[]), repo)
+
+    written = json.loads(local.read_text(encoding="utf-8"))
+    assert written["permissions"] == {"allow": ["Bash(make:*)"], **kept}
+
+
+def test_write_settings_repairs_null_permissions(git_layout: Path) -> None:
+    """A hand-broken `permissions: null` is replaced, not a crash."""
+    repo = git_layout / "git.example.com" / "team" / "workspace"
+    (repo / ".claude").mkdir(parents=True)
+    local = repo / ".claude" / "settings.local.json"
+    local.write_text(json.dumps({"permissions": None}), encoding="utf-8")
+
+    write_settings(GeneratedSettings(allow=["Bash(make:*)"], ask=[]), repo)
+
+    assert json.loads(local.read_text(encoding="utf-8"))["permissions"] == {"allow": ["Bash(make:*)"]}
+
+
 def test_write_settings_keeps_other_local_keys(git_layout: Path) -> None:
     """Personal MCP settings in settings.local.json survive a regenerate."""
     repo = git_layout / "git.example.com" / "team" / "workspace"
