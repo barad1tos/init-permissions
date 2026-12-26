@@ -111,6 +111,12 @@ def test_global_sync_writes_through_a_symlinked_settings_file(global_path: Path,
     assert json.loads(versioned_path.read_text(encoding="utf-8"))["permissions"]["allow"] == sorted(GLOBAL.allow)
 
 
+def test_global_sync_repairs_null_permissions(global_path: Path) -> None:
+    _write_json(global_path, {"permissions": None})
+    assert run_global_sync(global_path).action == SyncAction.UPDATED
+    assert run_global_check(global_path) == []
+
+
 def test_global_sync_idempotent(global_path: Path) -> None:
     run_global_sync(global_path)
     second = run_global_sync(global_path)

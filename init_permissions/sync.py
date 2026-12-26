@@ -290,7 +290,7 @@ def run_sync(
 
         # Case 2: settings.json exists — compare permissions only
         current_data = json.loads(settings_path.read_text(encoding="utf-8"))
-        current_permissions = current_data.get("permissions", {})
+        current_permissions = current_data.get("permissions") or {}
         current_allow = set(current_permissions.get("allow", []))
         current_ask = set(current_permissions.get("ask", []))
 

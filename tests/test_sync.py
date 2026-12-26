@@ -260,6 +260,18 @@ def test_run_sync_keeps_other_permission_keys(tmp_path: Path) -> None:
     assert written["permissions"] == {"allow": ["entry-a"], **kept}
 
 
+def test_run_sync_repairs_null_permissions(tmp_path: Path) -> None:
+    """A hand-broken `permissions: null` is replaced, so one repo cannot stop a bulk run."""
+    repo = _make_managed_repo(tmp_path)
+    settings_path = repo / settings_relpath(repo)
+    settings_path.write_text(json.dumps({"permissions": None}), encoding="utf-8")
+
+    result = run_sync(repo, global_allow=set())
+
+    assert result.action == SyncAction.UPDATED
+    assert json.loads(settings_path.read_text(encoding="utf-8"))["permissions"]["allow"]
+
+
 # --- bulk_sync ---
 
 

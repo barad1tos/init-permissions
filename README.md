@@ -389,7 +389,7 @@ When asking about this system, use these names:
 | **repo-config**       | `.claude/repo-config.json` — per-repo customization (extra domains, tools)             |
 | **checker**           | `checker.py` / `run_check()` — produces MISSING/DRIFT warnings                         |
 | **validator**         | `validator.py` / `run_validate()` — produces PASS/WARN/FAIL verdict                    |
-| **sync engine**       | `sync.py` / `run_sync()` — regenerates settings, preserves non-permission keys         |
+| **sync engine**       | `sync.py` / `run_sync()` — replaces `$schema`, `allow` and `ask`, preserves every other key |
 | **generator**         | `generator.py` / `generate_settings()` — merges profile + stacks + repo-config + dedup |
 | **CheckResult**       | Pydantic model: `{repo_path, profile, warnings[]}`                                     |
 | **ValidationResult**  | Pydantic model: `{repo_path, profile, verdict, issues[], profile_mismatch, ...}`       |

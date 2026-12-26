@@ -83,7 +83,7 @@ def run_global_sync(
 
         # Case 2: file exists — compare permissions only
         current_data = json.loads(global_path.read_text(encoding="utf-8"))
-        current_permissions = current_data.get("permissions", {})
+        current_permissions = current_data.get("permissions") or {}
         current_allow = set(current_permissions.get("allow", []))
         current_ask = set(current_permissions.get("ask", []))
 
@@ -132,7 +132,7 @@ def run_global_check(global_path: Path = _DEFAULT_GLOBAL_PATH) -> list[str]:
     except (OSError, ValueError) as exc:
         return [f"DRIFT: global settings unreadable: {exc}"]
 
-    current_permissions = current_data.get("permissions", {})
+    current_permissions = current_data.get("permissions") or {}
     current_allow = set(current_permissions.get("allow", []))
     current_ask = set(current_permissions.get("ask", []))
 
@@ -173,7 +173,7 @@ def run_global_validate(global_path: Path = _DEFAULT_GLOBAL_PATH) -> ValidationR
             issues=[f"unreadable: {exc}"],
         )
 
-    current_permissions = current_data.get("permissions", {})
+    current_permissions = current_data.get("permissions") or {}
     current_allow = set(current_permissions.get("allow", []))
     current_ask = set(current_permissions.get("ask", []))
 
