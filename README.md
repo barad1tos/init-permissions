@@ -3,8 +3,7 @@
 Per-project permission management for Claude Code (`.claude/settings.json`).
 
 Detects the repo profile, generates settings with correct `allow[]` and `ask[]`,
-deduplicates against the global `~/.claude/settings.json`, keeps everything in sync,
-and prompts interactively when drift is detected at session start.
+deduplicates against the global `~/.claude/settings.json`, and reports drift when you run a check.
 
 ---
 
@@ -30,33 +29,13 @@ perms sync                # same as perms-sync
 
 ---
 
-## How It Works (End-to-End Flow)
+## How It Works
 
-```
-Session start
-     │
-     ▼
-permissions-check.sh          ← SessionStart hook in ~/.claude/hooks/
-     │  reads cwd from hook input JSON
-     │  skips non-managed paths silently
-     │  checks ~/.claude/settings.json exists
-     │  runs weekly drift check (cached)
-     │
-     ▼
-init-permissions.py check     ← Python CLI (scripts/init-permissions.py)
-     │  calls checker.py → run_check()
-     │  returns MISSING: / DRIFT: / FIX: / CHECK: lines
-     │
-     ▼
-[PERMISSIONS — ACTION REQUIRED]  ← injected as systemMessage to Claude
-     │
-     ▼
-Claude presents issue + AskUserQuestion
-     │  "Fix now?" → runs perms-gen / perms-diff
-     │  "Skip"    → proceeds with session
-```
+Nothing runs by itself: you start each check, from the shell or with the `/init-permissions` skill in Claude Code.
 
-On a clean repo — hook exits silently, no interruption.
+1. `perms check .` prints `MISSING:` or `DRIFT:` warnings with the commands that fix them. It prints nothing when the repo is clean or not managed.
+2. `perms-gen` writes the settings of the current repo. `perms-diff` previews a sync of all managed repos.
+3. `perms-check` confirms the result with a PASS / WARN / FAIL verdict.
 
 ---
 
@@ -91,8 +70,7 @@ any drift (extra or missing entries) is FAIL.
 
 ### Drift
 When the actual `allow[]` or `ask[]` in a repo's `settings.json` no longer matches what the
-generator would produce for that profile. Detected weekly by the SessionStart hook, reported
-as `DRIFT:` warnings with fix commands.
+generator would produce for that profile. `perms check` reports it as `DRIFT:` warnings with fix commands.
 
 ### Dedup
 Global entries are stripped from per-project `allow[]` at generation time. If you add something
@@ -233,57 +211,6 @@ When an override is set, `validator` skips its profile-mismatch check entirely �
 
 ---
 
-## SessionStart Hook
-
-**File:** `~/.claude/hooks/permissions-check.sh`
-**Registered in:** `~/.claude/settings.json` under `SessionStart`
-
-### What it does
-
-1. Reads `cwd` from the hook input JSON
-2. Exits silently outside `git_root` (`/tmp`, `~/.claude`, etc.); inside it, the Python checker
-   decides whether the repo is under a managed prefix
-3. **Missing check** (always): if `.claude/settings.json` doesn't exist → warn immediately
-4. **Drift check** (weekly): compares current settings against generator output
-5. On any issue: wraps the checker output in `[PERMISSIONS — ACTION REQUIRED]` and outputs
-   it as `{"systemMessage": ...}` — Claude reads this and must present + prompt before doing other work
-
-### Cache
-
-Drift checks are cached per-repo in `~/.claude/cache/permissions-check.json`.
-Cache key = md5 of `cwd`. Default interval: 7 days.
-
-Configure via `.claude/.planning/config.json`:
-```json
-{
-  "workflow": {
-    "permissions_check_interval": 7
-  }
-}
-```
-Set to `-1` to disable drift checks entirely (missing-file check always runs).
-
-### Warning format (from checker.py)
-
-```
-MISSING: No .claude/settings.json for repo-name (detected profile: own)
-FIX:     perms-gen  # or: perms generate /path/to/repo
-CHECK:   perms-check  # or: perms validate /path/to/repo
-
-DRIFT: allow[] missing 3 expected entries: ['Bash(pytest:*)', ...]
-DRIFT: ask[] mismatch — extra: ['Bash(git push:*)']
-FIX:   perms-diff  # preview changes  (or: perms sync --check)
-FIX:   perms-gen   # regenerate this repo  (or: perms generate /path/to/repo)
-CHECK: perms-check  # verify after fix  (or: perms validate /path/to/repo)
-```
-
-Claude's behavior when it receives `[PERMISSIONS — ACTION REQUIRED]`:
-1. One-sentence plain-language summary of the issue
-2. `AskUserQuestion` → "Fix now?" or "Skip"
-3. If the user confirms: runs the FIX command, then verifies with CHECK
-
----
-
 ## Commands Reference
 
 ### `generate` — Create or update settings.json
@@ -311,7 +238,7 @@ perms-gen                          # shortcut for current dir
 
 ---
 
-### `check` — Health check (used by SessionStart hook)
+### `check` — Health check
 
 ```bash
 perms check [PATH]
@@ -319,7 +246,19 @@ perms check [PATH]
 
 Outputs `MISSING:`/`DRIFT:`/`FIX:`/`CHECK:` warnings to stdout.
 **Silent (no output) for clean repos and non-managed paths.**
-Exit code 0 always — designed for hook use.
+Exit code 0 even with warnings: read the output, not the exit code.
+
+```
+MISSING: No .claude/settings.json for repo-name (detected profile: own)
+FIX:     perms-gen  # or: perms generate /path/to/repo
+CHECK:   perms-check  # or: perms validate /path/to/repo
+
+DRIFT: allow[] missing 3 expected entries: ['Bash(pytest:*)', ...]
+DRIFT: ask[] mismatch — extra: ['Bash(git push:*)']
+FIX:   perms-diff  # preview changes  (or: perms sync --check)
+FIX:   perms-gen   # regenerate this repo  (or: perms generate /path/to/repo)
+CHECK: perms-check  # verify after fix  (or: perms validate /path/to/repo)
+```
 
 ---
 
@@ -383,9 +322,6 @@ init_permissions/
 │                   bulk_validate(), identify_applied_profile()
 ├── sync.py         run_sync() → SyncResult; bulk_sync()
 └── cli.py          click.group(): generate / check / validate / sync subcommands
-
-~/.claude/hooks/permissions-check.sh   ← SessionStart hook
-~/.claude/CLAUDE.md                     ← mandatory rule: act on [PERMISSIONS — ACTION REQUIRED]
 ```
 
 ### Data flow
@@ -447,8 +383,6 @@ When asking about this system, use these names:
 | **profile detection** | Assigning work-infra/work-app/own from repo path and .tf presence                      |
 | **profile mismatch**  | When ask[] signature matches a different profile than path detection says              |
 | **repo-config**       | `.claude/repo-config.json` — per-repo customization (extra domains, tools)             |
-| **SessionStart hook** | `permissions-check.sh` — runs at session start, outputs systemMessage                  |
-| **systemMessage**     | Hook output format: `{"systemMessage": "..."}` injected into Claude context            |
 | **checker**           | `checker.py` / `run_check()` — produces MISSING/DRIFT warnings                         |
 | **validator**         | `validator.py` / `run_validate()` — produces PASS/WARN/FAIL verdict                    |
 | **sync engine**       | `sync.py` / `run_sync()` — regenerates settings, preserves non-permission keys         |
@@ -458,5 +392,4 @@ When asking about this system, use these names:
 | **SyncResult**        | Pydantic model: `{repo_path, action, profile, entries_added, entries_removed, error}`  |
 | **SyncAction**        | Enum: UNCHANGED / UPDATED / CREATED / SKIPPED / WOULD_UPDATE / WOULD_CREATE / ERROR    |
 | **Verdict**           | Enum: PASS / WARN / FAIL                                                               |
-| **cache**             | `~/.claude/cache/permissions-check.json` — weekly drift check timestamps per repo      |
 | **managed paths**     | Repos under the own/work prefixes of `config.toml` — the only paths the tool acts on   |

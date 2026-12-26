@@ -3,8 +3,8 @@
 Implements DET-01 (missing settings.json warning), DET-02 (new repo detection),
 and DET-03 (drift detection against expected profile).
 
-The run_check() function is the Python-side logic called by the SessionStart hook
-(Plan 02). It examines a repo path and returns structured warnings.
+The run_check() function is the logic behind the `check` command. It examines a
+repo path and returns structured warnings.
 """
 
 from __future__ import annotations
