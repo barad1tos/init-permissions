@@ -369,6 +369,8 @@ cd init-permissions && uv run pyright .
 # Expected: 0 errors, 0 warnings
 ```
 
+`.github/workflows/ci.yml` runs the tests, `ruff check`, `ruff format --check` and `pyright` on each pull request to `main`.
+
 ---
 
 ## Entity Reference (for questions)
