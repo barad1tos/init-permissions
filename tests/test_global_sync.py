@@ -45,7 +45,7 @@ def test_global_sync_creates_when_missing(global_path: Path) -> None:
     assert global_path.exists()
     data = json.loads(global_path.read_text(encoding="utf-8"))
     assert data["permissions"]["allow"] == sorted(GLOBAL.allow)
-    assert "ask" not in data["permissions"]
+    assert data["permissions"]["ask"] == sorted(GLOBAL.ask)
 
 
 def test_global_sync_would_create_dry_run(global_path: Path) -> None:
@@ -93,6 +93,7 @@ def test_global_sync_keeps_deny_and_default_mode_but_replaces_ask(global_path: P
     permissions = json.loads(global_path.read_text(encoding="utf-8"))["permissions"]
     assert permissions == {
         "allow": sorted(GLOBAL.allow),
+        "ask": sorted(GLOBAL.ask),
         "deny": ["Bash(curl:*)"],
         "defaultMode": "plan",
     }
@@ -128,7 +129,7 @@ def test_global_sync_unchanged_when_matching(global_path: Path) -> None:
         global_path,
         {
             "$schema": "https://json.schemastore.org/claude-code-settings.json",
-            "permissions": {"allow": sorted(GLOBAL.allow)},
+            "permissions": {"allow": sorted(GLOBAL.allow), "ask": sorted(GLOBAL.ask)},
         },
     )
     result = run_global_sync(global_path)
@@ -182,7 +183,7 @@ def test_global_check_silent_when_clean(global_path: Path) -> None:
 def test_global_check_warns_on_drift(global_path: Path) -> None:
     _write_json(
         global_path,
-        {"$schema": "x", "permissions": {"allow": sorted(_BASELINE_ALLOW)}},
+        {"$schema": "x", "permissions": {"allow": sorted(_BASELINE_ALLOW), "ask": sorted(GLOBAL.ask)}},
     )
     warnings = run_global_check(global_path)
     assert warnings
@@ -206,13 +207,13 @@ def test_global_validate_pass(global_path: Path) -> None:
 
 def test_global_validate_warn_on_extras(global_path: Path) -> None:
     extra_allow = sorted([*GLOBAL.allow, "Bash(extra-tool:*)"])
-    _write_json(global_path, {"$schema": "x", "permissions": {"allow": extra_allow}})
+    _write_json(global_path, {"$schema": "x", "permissions": {"allow": extra_allow, "ask": sorted(GLOBAL.ask)}})
     result = run_global_validate(global_path)
     assert result.verdict == Verdict.WARN
 
 
 def test_global_validate_fail_on_missing_allow(global_path: Path) -> None:
-    _write_json(global_path, {"$schema": "x", "permissions": {"allow": sorted(_BASELINE_ALLOW)}})
+    _write_json(global_path, {"$schema": "x", "permissions": {"allow": sorted(_BASELINE_ALLOW), "ask": sorted(GLOBAL.ask)}})
     result = run_global_validate(global_path)
     assert result.verdict == Verdict.FAIL
 
