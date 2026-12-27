@@ -91,19 +91,19 @@ def test_own_no_git_push_in_ask() -> None:
 
 
 def test_own_ask_is_empty() -> None:
-    """D-22: own profile has fully empty ask[] (no restrictions beyond global deny)."""
+    """D-22: own profile has fully empty ask[] (only the global ask and deny rules apply)."""
     assert OWN.ask == []
 
 
 def test_no_profile_has_curl() -> None:
-    """D-19: curl is globally denied — must not appear in any profile's allow[]."""
+    """D-19: a curl rule allows every host — must not appear in any profile's allow[]."""
     for profile in PROFILES.values():
         for entry in profile.allow:
             assert not entry.startswith("Bash(curl"), f"Profile '{profile.name}' has curl entry in allow[]: {entry}"
 
 
 def test_no_profile_has_deny_field() -> None:
-    """D-13: profiles have no deny field — global deny is the unbreakable floor."""
+    """D-13: profiles have no deny field — a deny list belongs to the person who wrote it."""
     for profile in PROFILES.values():
         assert not hasattr(profile, "deny"), f"Profile '{profile.name}' unexpectedly has a deny field"
 
@@ -147,11 +147,22 @@ def test_global_has_read_claude_dir_entry() -> None:
     assert GLOBAL_CONFIG_READ in GLOBAL.allow
 
 
-def test_global_ask_is_empty() -> None:
-    """GLOBAL profile has empty ask[]."""
+def test_global_asks_before_discarding_work_or_publishing() -> None:
+    """Global sync replaces ask[], so a rule missing from GLOBAL is a rule sync would delete."""
     from init_permissions.profiles import GLOBAL
 
-    assert GLOBAL.ask == []
+    assert set(GLOBAL.ask) == {
+        "Bash(git restore *)",
+        "Bash(git -C * restore *)",
+        "Bash(git checkout *-- *)",
+        "Bash(git -C * checkout *-- *)",
+        "Bash(git checkout .)",
+        "Bash(git -C * checkout .)",
+        "Bash(git checkout -f*)",
+        "Bash(git -C * checkout -f*)",
+        "Bash(npm publish*)",
+        "Bash(docker push*)",
+    }
 
 
 def test_global_baseline_preserved() -> None:

@@ -1,10 +1,10 @@
 """Permission profile definitions for Work-Infra, Work-App, and Own repo categories.
 
 Per design decisions:
-- D-13: No deny entries in profiles — global deny is the unbreakable floor.
+- D-13: No deny entries in profiles — a deny list belongs to the person; the tool only keeps it.
 - D-18: No terraform mutate ops in allow[]. Mutate stays in ask[].
 - D-22: Own profile has empty ask[] — git push stays auto-approved.
-- D-19: Use WebFetch(domain:X) instead of Bash(curl *) — curl is globally denied.
+- D-19: Use WebFetch(domain:X) instead of Bash(curl *) — a curl rule allows every host.
 
 Note: GLOBAL is reachable only via `init-permissions global ...` — never returned
 by detect_profile(). It manages ~/.claude/settings.json itself.
@@ -64,7 +64,7 @@ ALL_STACK_ALLOW = [entry for toolset in STACK_TOOLS.values() for entry in toolse
 
 # Work-Infra profile: terraform/k8s/AWS-heavy repos.
 # Per D-18/D-19: terraform mutate ops go in ask[], not allow[].
-# Per D-19: domain-scoped WebFetch for docs access (curl is globally denied).
+# Per D-19: domain-scoped WebFetch for docs access (a curl rule would allow every host).
 WORK_INFRA = PermissionProfile(
     name="work-infra",
     allow=[
@@ -119,12 +119,12 @@ OWN = PermissionProfile(
     name="own",
     # Every stack, make, and docker read+write (own repos have full trust)
     allow=[*ALL_STACK_ALLOW, MAKE, *DOCKER_READ, *DOCKER_WRITE],
-    ask=[],  # D-22: no restrictions beyond global deny for personal repos
+    ask=[],  # D-22: only the global ask and deny rules apply to personal repos
 )
 
 # GLOBAL profile: manages ~/.claude/settings.json itself.
 # Reachable only via `init-permissions global ...` — never returned by detect_profile().
-# The allow list mirrors ~/.claude/settings.json as the dotfiles repo ships it; global sync
+# The allow and ask lists mirror ~/.claude/settings.json as the dotfiles repo ships it; global sync
 # rewrites that file from here, so an entry missing below is an entry sync would remove.
 GLOBAL = PermissionProfile(
     name="global",
@@ -147,7 +147,21 @@ GLOBAL = PermissionProfile(
         # Lets Claude read the global ~/.claude config tree
         GLOBAL_CONFIG_READ,
     ],
-    ask=[],
+    ask=[
+        # Discards uncommitted work. A rule that starts with "git restore" does not match
+        # "git -C <dir> restore", so each command needs both forms.
+        "Bash(git restore *)",
+        "Bash(git -C * restore *)",
+        "Bash(git checkout *-- *)",
+        "Bash(git -C * checkout *-- *)",
+        "Bash(git checkout .)",
+        "Bash(git -C * checkout .)",
+        "Bash(git checkout -f*)",
+        "Bash(git -C * checkout -f*)",
+        # Publishing cannot be taken back; ask wins over the broader npm and docker allow rules
+        "Bash(npm publish*)",
+        "Bash(docker push*)",
+    ],
 )
 
 # All profiles keyed by name for lookup.

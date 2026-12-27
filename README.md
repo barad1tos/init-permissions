@@ -51,7 +51,7 @@ There are three layers, from broadest to narrowest:
 
 **Key rule:** Per-project entries deduplicate against global. If an entry is already in `~/.claude/settings.json allow[]`, it is silently removed from the per-project file to avoid redundancy.
 
-The tool never generates a `deny[]`, and it keeps one that you added yourself. Global deny is the hard floor and is never touched by this tool.
+The tool never generates a `deny[]`, and it keeps one that you added yourself, in a repo file and in the global file. It does not add a global deny list for you: commands that must never run need `deny` rules that you write in `~/.claude/settings.json`.
 
 ---
 
@@ -144,7 +144,7 @@ Multiple stacks can be detected simultaneously (e.g., a monorepo with both `pack
 
 Detected when the repo sits under an own prefix in `config.toml` (no content check needed).
 
-**ask[] — empty.** Git push and everything else are auto-approved.
+**ask[] — empty.** The profile adds no confirmation of its own, for git push included. The `ask` and `deny` rules of the global file still apply.
 
 **allow[] (21 entries):** All stacks pre-included (node, Python, Go, Rust, Gradle), plus
 `make:*`, docker read+write (build/push/ps/images/logs).
