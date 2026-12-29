@@ -21,6 +21,7 @@ Shell aliases defined in `zsh/.zsh_aliases`. Full equivalents:
 
 ```bash
 perms generate .          # same as perms-gen
+perms check .             # Print missing settings and permission drift
 perms validate .          # same as perms-check
 perms validate --all      # same as perms-all
 perms sync --check        # same as perms-diff
