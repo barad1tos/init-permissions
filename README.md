@@ -28,6 +28,8 @@ perms sync --check        # same as perms-diff
 perms sync                # same as perms-sync
 ```
 
+To preview the settings for just the current repository, run `perms generate --dry-run .`.
+
 ---
 
 ## How It Works
