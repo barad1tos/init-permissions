@@ -28,7 +28,8 @@ perms sync --check        # same as perms-diff
 perms sync                # same as perms-sync
 ```
 
-To preview the settings for just the current repository, run `perms generate --dry-run .`.
+For a per-repository preview, run `perms generate --dry-run .`.
+It lists the resolved profile and the proposed `allow` and `ask` entries.
 
 ---
 
