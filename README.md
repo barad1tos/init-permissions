@@ -187,6 +187,8 @@ way only `$schema` and the `allow` and `ask` lists are replaced; every other key
 
 Override at generation time: `perms generate --profile=work-infra .`
 
+To preview that profile, run `perms generate --dry-run --profile=work-infra .`.
+
 ---
 
 ## Customization: `repo-config.json`
